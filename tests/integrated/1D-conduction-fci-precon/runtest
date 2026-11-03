@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+
+# Parallel heat conduction preconditioner on an FCI grid
+#
+# Runs the 1D-conduction-fci MMS case without and with the user
+# preconditioner ([pardiv] type = fci), and checks that
+#  - the solutions agree to within the solver tolerance
+#  - the preconditioner reduces the number of linear iterations
+
+import sys
+from pathlib import Path
+
+import numpy as np
+from boutdata.collect import collect
+from boututils.run_wrapper import launch_safe, shell
+
+grid = "../../../grids/MMS_slab_y/MMS_straight_slab_6_32_4_False.fci.grid.nc"
+nout = 20
+timestep = 1e4 / nout
+
+cases = {
+    "none": "solver:cvode_precon_method=none",
+    "user": "solver:cvode_precon_method=user",
+    "user_temperature": "solver:cvode_precon_method=user e:precon_form=temperature",
+}
+
+results = {}
+for name, extra in cases.items():
+    args = (
+        f"mesh:file={grid} nout={nout} timestep={timestep} use_petsc_operator=true "
+        + extra
+    )
+    print("Running with " + args)
+    shell("rm -f data/BOUT.dmp.*.nc")
+    _, out = launch_safe("../../../hermes-3 " + args, nproc=1, pipe=True)
+    Path(f"run.log.{name}").write_text(out)
+
+    results[name] = {
+        "Pe": collect("Pe", tind=nout, path="data", info=False)[-1, 2:-2],
+        "nliters": int(collect("cvode_nliters", path="data", info=False)[-1]),
+        "nniters": int(collect("cvode_nniters", path="data", info=False)[-1]),
+        "nsteps": int(collect("cvode_nsteps", path="data", info=False)[-1]),
+    }
+    print(
+        f"  {name}: nsteps {results[name]['nsteps']}, nniters "
+        f"{results[name]['nniters']}, nliters {results[name]['nliters']}"
+    )
+
+success = True
+reference = results["none"]
+for name in ["user", "user_temperature"]:
+    result = results[name]
+    diff = np.max(np.abs(result["Pe"] - reference["Pe"])) / np.max(
+        np.abs(reference["Pe"])
+    )
+    print(f"{name}: relative difference to unpreconditioned run {diff:e}")
+    if diff > 1e-4:
+        print(" => Solutions differ")
+        success = False
+    if result["nliters"] > reference["nliters"] / 2:
+        print(" => Preconditioner did not halve the linear iterations")
+        success = False
+
+if success:
+    print(" => Test passed")
+    sys.exit(0)
+else:
+    print(" => Test failed")
+    sys.exit(1)

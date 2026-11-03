@@ -4,6 +4,7 @@
 
 #include "../include/hermes_utils.hxx"
 #include "component.hxx"
+#include "conduction_precon.hxx"
 #include <bout/field3d.hxx>
 
 /// Evolves species pressure in time
@@ -26,6 +27,10 @@ struct EvolvePressure : public NamedComponent<EvolvePressure> {
   ///   - poloidal_flows       Include poloidal ExB flows? Default is true
   ///   - precon               Enable preconditioner? Note: solver may not use it even if
   ///                          enabled.
+  ///   - precon_form          Conduction preconditioner form: pressure (default) or
+  ///                          temperature. See ConductionPrecon
+  ///   - precon_cache         Reuse preconditioner coefficients within a Newton
+  ///                          iteration? Default true
   ///   - p_div_v              Use p * Div(v) form? Default is v * Grad(p) form
   ///   - thermal_conduction   Include parallel heat conduction? Default is true
   ///
@@ -55,7 +60,7 @@ struct EvolvePressure : public NamedComponent<EvolvePressure> {
 
   /// Preconditioner
   ///
-  void precon(const Options& UNUSED(state), BoutReal gamma) override;
+  void precon(const Options& state, BoutReal gamma) override;
 
   static constexpr auto type = "evolve_pressure";
 
@@ -92,6 +97,7 @@ private:
   BoutReal hyper_z_T; ///< 4th-order dissipation in T
 
   bool diagnose;                 ///< Output additional diagnostics?
+  std::unique_ptr<ConductionPrecon> conduction_precon; ///< Created if enable_precon
   bool enable_precon;            ///< Enable preconditioner?
   BoutReal source_normalisation; ///< Normalisation factor [Pa/s]
   BoutReal time_normalisation;   ///< Normalisation factor [s]

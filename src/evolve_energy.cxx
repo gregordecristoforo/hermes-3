@@ -126,6 +126,10 @@ EvolveEnergy::EvolveEnergy(std::string name, Options& alloptions, Solver* solver
                            .doc("Include parallel heat conduction?")
                            .withDefault<bool>(true);
 
+  if (enable_precon and thermal_conduction) {
+    conduction_precon = std::make_unique<ConductionPrecon>(options, Cv, 1.0);
+  }
+
   substitutePermissions("name", {name});
   substitutePermissions("inputs", {"AA", "density", "velocity"});
   substitutePermissions("outputs", {"pressure", "temperature"});
@@ -435,25 +439,18 @@ void EvolveEnergy::precon(const Options& state, BoutReal gamma) {
     return; // Disabled
   }
 
-  static std::unique_ptr<InvertParDiv> inv;
-  if (!inv) {
-    // Initialise parallel inversion class
-    inv = InvertParDiv::create();
-    inv->setCoefA(1.0);
-  }
   const auto& species = state["species"][name];
   const Field3D N = get<Field3D>(species["density"]);
+  const Field3D kappa_par = get<Field3D>(species["kappa_par"]);
 
-  // Set the coefficient in Div_par( B * Grad_par )
-  Field3D coef =
-      -gamma * get<Field3D>(species["kappa_par"]) / softFloor(N, density_floor);
-
-  if (state.isSet("scale_timederivs")) {
-    coef *= get<Field3D>(state["scale_timederivs"]);
+  if (evolve_log) {
+    // The solver evolves log(E): δE = E δlog(E)
+    Field3D v = ddt(logE) * E;
+    conduction_precon->apply(state, N, kappa_par, density_floor, gamma, v);
+    ddt(logE) = v / E;
+  } else {
+    Field3D v = ddt(E);
+    conduction_precon->apply(state, N, kappa_par, density_floor, gamma, v);
+    ddt(E) = v;
   }
-
-  inv->setCoefB(coef);
-  Field3D dT = ddt(P);
-  dT.applyBoundary("neumann");
-  ddt(P) = inv->solve(dT);
 }

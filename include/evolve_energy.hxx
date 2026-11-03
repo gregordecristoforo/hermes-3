@@ -5,6 +5,7 @@
 #include <bout/field3d.hxx>
 
 #include "component.hxx"
+#include "conduction_precon.hxx"
 
 /// Evolves species internal energy in time
 ///
@@ -26,6 +27,10 @@ struct EvolveEnergy : public NamedComponent<EvolveEnergy> {
   ///   - poloidal_flows       Include poloidal ExB flows? Default is true
   ///   - precon               Enable preconditioner? Note: solver may not use it even if
   ///   enabled.
+  ///   - precon_form          Conduction preconditioner form: pressure (default) or
+  ///                          temperature. See ConductionPrecon
+  ///   - precon_cache         Reuse preconditioner coefficients within a Newton
+  ///                          iteration? Default true
   ///
   /// - E<name>  e.g. "Ee", "Ed+"
   ///   - source     Source of energy [W / s].
@@ -52,7 +57,7 @@ struct EvolveEnergy : public NamedComponent<EvolveEnergy> {
 
   /// Preconditioner
   ///
-  void precon(const Options& UNUSED(state), BoutReal gamma) override;
+  void precon(const Options& state, BoutReal gamma) override;
 
   static constexpr auto type = "evolve_energy";
 
@@ -83,6 +88,7 @@ private:
   BoutReal hyper_z; ///< Hyper-diffusion
 
   bool diagnose;                ///< Output additional diagnostics?
+  std::unique_ptr<ConductionPrecon> conduction_precon; ///< Created if enable_precon
   bool enable_precon;           ///< Enable preconditioner?
   Field3D flow_xlow, flow_ylow; ///< Energy flow diagnostics
 

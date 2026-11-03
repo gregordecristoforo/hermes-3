@@ -81,6 +81,7 @@ set(HERMES_SOURCES
     src/electromagnetic.cxx
     src/electron_force_balance.cxx
     src/evolve_density.cxx
+    src/conduction_precon.cxx
     src/evolve_energy.cxx
     src/evolve_pressure.cxx
     src/evolve_momentum.cxx
@@ -143,6 +144,7 @@ set(HERMES_SOURCES
     include/electromagnetic.hxx
     include/electron_force_balance.hxx
     include/evolve_density.hxx
+    include/conduction_precon.hxx
     include/evolve_energy.hxx
     include/evolve_momentum.hxx
     include/evolve_pressure.hxx
@@ -408,6 +410,8 @@ if(HERMES_TESTS)
   hermes_add_integrated_test(2D-fluid-anomalous-fci REQUIRES
                              BOUT_ENABLE_METRIC_3D)
   hermes_add_integrated_test(1D-conduction-fci REQUIRES BOUT_ENABLE_METRIC_3D)
+  hermes_add_integrated_test(1D-conduction-fci-precon REQUIRES
+                             BOUT_ENABLE_METRIC_3D)
   hermes_add_integrated_test(1D-golden-answer-fci REQUIRES
                              BOUT_ENABLE_METRIC_3D)
 
