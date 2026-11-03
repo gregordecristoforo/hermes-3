@@ -23,6 +23,9 @@ ConductionPrecon::ConductionPrecon(Options& options, BoutReal heat_capacity,
     throw BoutException("precon_form must be 'pressure' or 'temperature', not '{}'",
                         form_name);
   }
+  // [pardiv] is only read when the solver first calls the preconditioner,
+  // after the check for unused options
+  Options::root()["pardiv"].setConditionallyUsed();
 }
 
 void ConductionPrecon::apply(const Options& state, const Field3D& N,

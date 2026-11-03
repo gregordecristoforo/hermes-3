@@ -66,8 +66,8 @@ private:
   bool use_petsc_operator; ///< Use Petsc operators for parallel heat conduction?
 
 #if BOUT_HAS_PETSC
-  PetscOperators::Parallel
-      petsc_parallel; ///< Petsc parallel operator object used for conduction
+  /// Petsc operators used for conduction. Shared with e.g. the preconditioner
+  std::shared_ptr<const PetscOperators> petsc_operators;
 #endif
 
   /// Calculate conduction of energy for each species where this has been turned on.
